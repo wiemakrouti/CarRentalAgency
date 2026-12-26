@@ -6,6 +6,7 @@ import {
   ClipboardList,
   HandCoins,
   KeyRound,
+  Landmark,
   LogIn,
   Pencil,
   Receipt,
@@ -15,11 +16,18 @@ import {
   UserCog,
   Users,
 } from 'lucide-react';
-import type { ApprovalType, ExpenseCategory, PaymentMethod, PaymentType } from '@car-rental/shared';
+import type {
+  ApprovalType,
+  ExpenseCategory,
+  PaymentMethod,
+  PaymentType,
+  TreasuryMovementType,
+} from '@car-rental/shared';
 
 import { EXPENSE_CATEGORY_LABELS, PAYMENT_METHOD_LABELS, PAYMENT_TYPE_LABELS } from '@/features/finances/lib/finance-labels';
 
 import { describeApproval } from '@/features/approvals/lib/describe-approval';
+import { MOVEMENT_TYPE_LABELS } from '@/features/treasury/lib/treasury-labels';
 
 import type { ActivityEntry } from '../api/activity.api';
 
@@ -98,6 +106,12 @@ const FIELD_LABELS: Record<string, string> = {
   technicalInspectionExpiryDate: 'Contrôle technique',
   registrationExpiryDate: 'Carte grise',
   drivingLicenseExpiry: 'Fin du permis',
+  name: 'Nom',
+  openingBalance: "Solde d'ouverture",
+  openingDate: "Date d'ouverture",
+  from: 'Depuis',
+  to: 'Vers',
+  note: 'Note',
 };
 
 function display(v: unknown): string {
@@ -134,6 +148,9 @@ function entityLink(entry: Pick<ActivityEntry, 'entityType' | 'entityId'>, after
       return '/team';
     case 'Setting':
       return '/settings';
+    case 'TreasuryAccount':
+    case 'TreasuryMovement':
+      return '/finances?revenus=detail';
     default:
       return undefined;
   }
@@ -229,6 +246,33 @@ export function describeActivity(entry: ActivityEntry, f: Format): DescribedActi
       return { ...base, text: `a archivé une dépense de ${f.money(num(before?.amount) ?? 0)}`, icon: Trash2, tone: 'destructive' };
     case 'RESTORE:Expense':
       return { ...base, text: 'a restauré une dépense archivée', icon: Undo2, tone: 'default' };
+
+    // Treasury (director only)
+    case 'CREATE:TreasuryMovement': {
+      const type = str(after?.type) as TreasuryMovementType | null;
+      const accounts = [str(after?.from), str(after?.to)].filter(Boolean).join(' → ');
+      return {
+        ...base,
+        text: `a enregistré ${type ? `un ${MOVEMENT_TYPE_LABELS[type].toLowerCase()}` : 'un mouvement'} de ${f.money(num(after?.amount) ?? 0)}`,
+        detail: [accounts, str(after?.note)].filter(Boolean).join(' · ') || undefined,
+        icon: Landmark,
+        tone: type === 'OWNER_WITHDRAWAL' ? 'warning' : 'default',
+      };
+    }
+    case 'UPDATE:TreasuryMovement':
+      return { ...base, text: 'a corrigé un mouvement de trésorerie', icon: Pencil, tone: 'warning', changes: diff(before, after) };
+    case 'DELETE:TreasuryMovement':
+      return { ...base, text: `a archivé un mouvement de trésorerie de ${f.money(num(before?.amount) ?? 0)}`, icon: Trash2, tone: 'destructive' };
+    case 'RESTORE:TreasuryMovement':
+      return { ...base, text: 'a restauré un mouvement de trésorerie', icon: Undo2, tone: 'default' };
+    case 'CREATE:TreasuryAccount':
+      return { ...base, text: `a créé le compte « ${str(after?.name) ?? ''} »`, icon: Landmark, tone: 'default' };
+    case 'UPDATE:TreasuryAccount':
+      return { ...base, text: `a modifié le compte « ${str(after?.name) ?? ''} »`, icon: Pencil, tone: 'default', changes: diff(before, after) };
+    case 'TREASURY_ACCOUNT_DEACTIVATE:TreasuryAccount':
+      return { ...base, text: `a désactivé le compte « ${str(after?.name) ?? ''} »`, icon: Ban, tone: 'warning' };
+    case 'TREASURY_ACCOUNT_REACTIVATE:TreasuryAccount':
+      return { ...base, text: `a réactivé le compte « ${str(after?.name) ?? ''} »`, icon: Undo2, tone: 'default' };
 
     // Clients
     case 'CREATE:Client':

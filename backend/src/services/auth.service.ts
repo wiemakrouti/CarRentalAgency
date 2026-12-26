@@ -12,6 +12,7 @@ import { verificationEmail, passwordResetEmail } from '../lib/email-templates.js
 import { UsersRepository } from '../repositories/users.repository.js';
 import { RefreshTokenRepository } from '../repositories/refresh-token.repository.js';
 import { EmailVerificationTokenRepository } from '../repositories/email-verification-token.repository.js';
+import { TreasuryRepository } from '../repositories/treasury.repository.js';
 import { PasswordResetTokenRepository } from '../repositories/password-reset-token.repository.js';
 import { AuditService } from './audit.service.js';
 
@@ -144,6 +145,9 @@ export const AuthService = {
             currencyCode: 'TND',
           },
         });
+
+        // "Caisse" + "Banque", so payments have somewhere to land on day one.
+        await TreasuryRepository.createDefaultAccounts(agency.id, tx);
 
         await EmailVerificationTokenRepository.create(
           {

@@ -14,6 +14,7 @@ import {
 
 import { ApiClientError } from '@/lib/api-client';
 import { useCarsQuery } from '@/features/cars/hooks/use-cars';
+import { AccountSelect } from '@/features/treasury/components/account-select';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -66,6 +67,7 @@ function buildDefaultValues(expense?: Expense, defaultCarId?: string): UpdateExp
     description: expense.description,
     date: toDateInputValue(expense.date) as unknown as Date,
     receiptUrl: expense.receiptUrl,
+    accountId: expense.accountId,
   };
 }
 
@@ -232,12 +234,27 @@ export function ExpenseFormDialog({ open, onOpenChange, expense, defaultCarId }:
             />
           </div>
 
-          <div className="space-y-2">
-            <Label htmlFor="date" required>
-              Date
-            </Label>
-            <Input id="date" type="date" {...register('date')} />
-            {errors.date && <p className="text-sm text-destructive">{errors.date.message}</p>}
+          <div className="grid grid-cols-2 gap-4">
+            <div className="space-y-2">
+              <Label htmlFor="date" required>
+                Date
+              </Label>
+              <Input id="date" type="date" {...register('date')} />
+              {errors.date && <p className="text-sm text-destructive">{errors.date.message}</p>}
+            </div>
+            <Controller
+              name="accountId"
+              control={control}
+              render={({ field }) => (
+                <AccountSelect
+                  value={field.value}
+                  onChange={field.onChange}
+                  defaultType="CASH"
+                  label="Payée depuis"
+                  error={errors.accountId?.message}
+                />
+              )}
+            />
           </div>
           </div>
 

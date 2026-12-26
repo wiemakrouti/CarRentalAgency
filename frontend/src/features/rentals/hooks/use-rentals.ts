@@ -9,6 +9,7 @@ import type {
 import { carKeys } from '@/features/cars/api/cars.keys';
 import { clientKeys } from '@/features/clients/api/clients.keys';
 import { depositsKeys, financeSummaryKeys, paymentKeys } from '@/features/finances/api/finances.keys';
+import { treasuryKeys } from '@/features/treasury/api/treasury.keys';
 import { notificationKeys } from '@/features/notifications/api/notifications.keys';
 import { approvalKeys } from '@/features/approvals/api/approvals.keys';
 import { isPendingApproval } from '@/features/approvals/api/approvals.api';
@@ -93,6 +94,7 @@ export function useCreateRentalMutation() {
       // ledger and summary widget need to pick that up too.
       queryClient.invalidateQueries({ queryKey: paymentKeys.lists() });
       queryClient.invalidateQueries({ queryKey: financeSummaryKeys.all });
+      queryClient.invalidateQueries({ queryKey: treasuryKeys.all });
       // ...and that initial payment could itself be the DEPOSIT — a rental
       // booked and paid in one step can show up in "Cautions" immediately.
       queryClient.invalidateQueries({ queryKey: depositsKeys.all });
@@ -175,6 +177,7 @@ export function useReturnRentalMutation() {
       // rental itself.
       queryClient.invalidateQueries({ queryKey: paymentKeys.lists() });
       queryClient.invalidateQueries({ queryKey: financeSummaryKeys.all });
+      queryClient.invalidateQueries({ queryKey: treasuryKeys.all });
       // Completing a rental changes the client's stats (completed count,
       // on-time rate, last rental date) shown on their profile sheet.
       queryClient.invalidateQueries({ queryKey: clientKeys.stats(rental.clientId) });
@@ -204,6 +207,7 @@ export function useExtendRentalMutation() {
       // summary widget need to pick that up too, not just the rental itself.
       queryClient.invalidateQueries({ queryKey: paymentKeys.lists() });
       queryClient.invalidateQueries({ queryKey: financeSummaryKeys.all });
+      queryClient.invalidateQueries({ queryKey: treasuryKeys.all });
       // Extending pushes back plannedReturnDate — the reminder's date/label
       // (and whether it's overdue at all) needs to reflect the new one.
       queryClient.invalidateQueries({ queryKey: notificationKeys.all });

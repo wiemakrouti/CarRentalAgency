@@ -18,7 +18,10 @@ function endOfDayExclusive(date: Date): Date {
 // Default include: attachments only. Rentals' own list/detail responses
 // nest Payment[] under a Rental that already has `car`/`client` at the top
 // level, so repeating them per-payment there would just be duplicate payload.
-const PAYMENT_INCLUDE = { attachments: true } as const;
+const PAYMENT_INCLUDE = {
+  attachments: true,
+  account: { select: { id: true, name: true, type: true } },
+} as const;
 
 // Finances' own list needs "which rental/car/client does this belong to"
 // since it shows payments across every rental, not nested under one.

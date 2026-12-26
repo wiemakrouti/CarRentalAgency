@@ -20,6 +20,10 @@ export const PERMISSIONS = {
   'payment.archive': ['ADMIN'],
   'expense.archive': ['ADMIN'],
   'approval.decide': ['ADMIN'],
+  // The Trésorerie: balances, transfers, owner withdrawals/contributions and
+  // the accounts themselves. Employees only pick an account on the payments
+  // and expenses they record (GET /treasury/accounts/options).
+  'treasury.manage': ['ADMIN'],
 } as const satisfies Record<string, readonly Role[]>;
 
 export type Permission = keyof typeof PERMISSIONS;

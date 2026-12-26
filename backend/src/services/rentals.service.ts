@@ -15,6 +15,7 @@ import { RentalExtensionsRepository } from '../repositories/rental-extensions.re
 import { CarsService } from './cars.service.js';
 import { ClientsService } from './clients.service.js';
 import { AuditService } from './audit.service.js';
+import { TreasuryService } from './treasury.service.js';
 import { agencyDay, formatDateOnly } from '../lib/date-utils.js';
 import { BOOKABLE_CAR_STATUSES } from '../lib/rental-availability.js';
 import type {
@@ -325,6 +326,11 @@ export const RentalsService = {
           // both commit, or neither does.
           let initialPayment: Awaited<ReturnType<typeof PaymentsRepository.create>> | null = null;
           if (input.initialPayment) {
+            const accountId = await TreasuryService.resolveAccountId(
+              agencyId,
+              { accountId: input.initialPayment.accountId, method: input.initialPayment.method },
+              tx,
+            );
             initialPayment = await PaymentsRepository.create(
               agencyId,
               {
@@ -334,6 +340,7 @@ export const RentalsService = {
                 type: input.initialPayment.type,
                 status: 'COMPLETED',
                 paidAt: new Date(),
+                accountId,
               },
               tx,
             );

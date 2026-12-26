@@ -13,8 +13,10 @@ Money fields use `Decimal(10,3)` — TND (Tunisian Dinar) has 3 decimal places (
 | `Client` | Renter; `ClientDocument` (1–N) for ID/license scans |
 | `Rental` | Core entity — the "Locations" module. Owns pickup/return dates, snapshotted `dailyRate`/`totalAmount`, deposit, status lifecycle |
 | `RentalExtension` | Audit trail of "extend rental" (1–N from `Rental`) |
-| `Payment` | Ledger entry per rental (deposit, balance, late fee, damage fee, refund); `PaymentAttachment` (1–N) for damage photos |
-| `Expense` | Agency-wide or car-specific cost, `carId` nullable |
+| `Payment` | Ledger entry per rental (deposit, balance, late fee, damage fee, refund); `PaymentAttachment` (1–N) for damage photos; `accountId` = the treasury account the money landed in (null while `PENDING`) |
+| `Expense` | Agency-wide or car-specific cost, `carId` nullable; `accountId` = the treasury account it was paid from |
+| `TreasuryAccount` | Where money physically is — a cash box (`CASH`) or a bank account (`BANK`). `openingBalance`/`openingDate` (the director's real count), `openingConfirmedAt` (null until entered), `deactivatedAt`. Balance is computed, never stored — see `docs/business-rules.md` § Trésorerie |
+| `TreasuryMovement` | Internal money movement, neither revenue nor expense: `TRANSFER` (from → to), `OWNER_WITHDRAWAL` (from), `OWNER_CONTRIBUTION` (to). Soft-deletable |
 | `MaintenanceRecord` | Per-car service history + `nextDueDate`/`nextDueMileage` |
 | `Setting` | Singleton row: agency profile, currency, contract languages, deposit default, tax rate |
 | `AuditLog` | Who did what, when, before/after — see `docs/architecture.md` |
@@ -22,7 +24,7 @@ Money fields use `Decimal(10,3)` — TND (Tunisian Dinar) has 3 decimal places (
 
 ## Soft delete
 
-`deletedAt DateTime?` on Rental, Payment, Expense, MaintenanceRecord — see `docs/architecture.md` § Soft delete. **Car and Client are the exceptions**: neither has a `deletedAt` column; both are guarded hard-deletes instead (`CarsRepository`/`ClientsRepository.countRelations`), so `Car.licensePlate`, `Car.vin`, `Client.email` are plain unique constraints, not the partial "unique among non-archived rows" indexes they used to be before each model's own soft-delete-removal migration (`remove_car_soft_delete`, `remove_client_soft_delete`).
+`deletedAt DateTime?` on Rental, Payment, Expense, MaintenanceRecord, TreasuryMovement — see `docs/architecture.md` § Soft delete. **Car and Client are the exceptions**: neither has a `deletedAt` column; both are guarded hard-deletes instead (`CarsRepository`/`ClientsRepository.countRelations`), so `Car.licensePlate`, `Car.vin`, `Client.email` are plain unique constraints, not the partial "unique among non-archived rows" indexes they used to be before each model's own soft-delete-removal migration (`remove_car_soft_delete`, `remove_client_soft_delete`).
 
 ## Authentication
 
@@ -41,11 +43,14 @@ Money fields use `Decimal(10,3)` — TND (Tunisian Dinar) has 3 decimal places (
 - **`RentalStatus.OVERDUE`** is not flipped by a background job (no scheduler in v1). It's set by the return flow when a rental comes back late; read-side queries (dashboard) treat `ACTIVE` + past `plannedReturnDate` as overdue for display/counting.
 - **`Payment` is normalized under `Rental`**, not a flat `amountPaid` field — a rental can have multiple payment events with different methods and types.
 - **`Expense.carId` is nullable** — not every agency expense is car-specific.
+- **Treasury balances are computed, not stored** — a stored running balance would drift the first time a past payment is corrected or archived. `TreasuryRepository.sumFlows` aggregates per account since its `openingDate`; a payment's date is `paidAt` (falling back to `createdAt`), compared from the start of the opening day in Tunis time.
+- **`treasury_movements_accounts_check`** (hand-written `CHECK` in the `add_treasury` migration) enforces which of `fromAccountId`/`toAccountId` a movement sets for its type. Treasury FKs are `ON DELETE RESTRICT` — accounts are deactivated, never deleted.
 
 ## Indexes
 
 - Unique: `User.email`, `Rental.rentalNumber`, `ContractDocument.rentalId`, `Car.licensePlate`, `Car.vin`, `Client.email`.
 - `Rental.status`, `Rental(carId, pickupDate, plannedReturnDate)` — the composite index that makes the availability-overlap check fast.
+- `Payment.accountId`, `Expense.accountId`, `TreasuryMovement(agencyId, date)`, `TreasuryMovement.fromAccountId`/`toAccountId`; unique `TreasuryAccount(agencyId, name)`.
 - `Car.status`, `Client.phone`, `Payment.type`, `Expense.date`, `MaintenanceRecord.carId`, `AuditLog(entityType, entityId)`, `AuditLog(userId, createdAt)`.
 - `deletedAt` indexed on every soft-deletable model (list queries filter on it constantly) — not on Car/Client, which don't have the column.
 

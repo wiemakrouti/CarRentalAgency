@@ -80,6 +80,20 @@ export type PaymentStatus = (typeof PAYMENT_STATUSES)[number];
 export const EXPENSE_CATEGORIES = ['FUEL', 'INSURANCE', 'REPAIR', 'REGISTRATION', 'OTHER'] as const;
 export type ExpenseCategory = (typeof EXPENSE_CATEGORIES)[number];
 
+// Treasury (see TreasuryAccount/TreasuryMovement in schema.prisma).
+export const TREASURY_ACCOUNT_TYPES = ['CASH', 'BANK'] as const;
+export type TreasuryAccountType = (typeof TREASURY_ACCOUNT_TYPES)[number];
+
+export const TREASURY_MOVEMENT_TYPES = ['TRANSFER', 'OWNER_WITHDRAWAL', 'OWNER_CONTRIBUTION'] as const;
+export type TreasuryMovementType = (typeof TREASURY_MOVEMENT_TYPES)[number];
+
+// The account type a payment method lands in by default — cash in the cash
+// box, everything else (card terminal, transfer, cheque) at the bank. Shared
+// so the form's pre-selection and the server's fallback always agree.
+export function defaultAccountTypeForMethod(method: PaymentMethod): TreasuryAccountType {
+  return method === 'CASH' ? 'CASH' : 'BANK';
+}
+
 export const MAINTENANCE_TYPES = [
   'OIL_CHANGE',
   'TIRE_CHANGE',
@@ -137,6 +151,10 @@ export const AUDIT_ACTIONS = [
   'APPROVAL_APPROVE',
   'APPROVAL_REJECT',
   'APPROVAL_WITHDRAW',
+  // The director's treasury management (TreasuryService) — plain
+  // CREATE/UPDATE/DELETE/RESTORE cover accounts and movements otherwise.
+  'TREASURY_ACCOUNT_DEACTIVATE',
+  'TREASURY_ACCOUNT_REACTIVATE',
 ] as const;
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
 

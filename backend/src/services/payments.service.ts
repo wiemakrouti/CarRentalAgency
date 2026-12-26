@@ -10,6 +10,7 @@ import { PaymentsRepository } from '../repositories/payments.repository.js';
 import { RentalsRepository } from '../repositories/rentals.repository.js';
 import { RentalsService } from './rentals.service.js';
 import { AuditService } from './audit.service.js';
+import { TreasuryService } from './treasury.service.js';
 import type { PaymentListQuery } from '../validators/finance.validator.js';
 
 export const PaymentsService = {
@@ -33,6 +34,11 @@ export const PaymentsService = {
     await RentalsService.getById(agencyId, input.rentalId);
 
     return prisma.$transaction(async (tx) => {
+      const accountId = await TreasuryService.resolveAccountId(
+        agencyId,
+        { accountId: input.accountId, method: input.method },
+        tx,
+      );
       const payment = await PaymentsRepository.create(
         agencyId,
         {
@@ -43,6 +49,7 @@ export const PaymentsService = {
           status: 'COMPLETED',
           paidAt: input.paidAt ?? new Date(),
           notes: input.notes ?? null,
+          accountId,
         },
         tx,
       );
@@ -78,7 +85,27 @@ export const PaymentsService = {
   ) {
     const existing = await PaymentsService.getById(agencyId, id);
     return prisma.$transaction(async (tx) => {
-      const updated = await PaymentsRepository.update(id, input, tx);
+      // Treasury account: a PENDING payment was never collected, so it sits
+      // on no account; once COMPLETED (or REFUNDED) it must name one — the
+      // picked account, else the one it already has, else the method's
+      // default. Only a newly picked account has to be active.
+      const nextStatus = input.status ?? existing.status;
+      let accountId: string | null;
+      if (nextStatus === 'PENDING') {
+        accountId = null;
+      } else if (input.accountId && input.accountId !== existing.accountId) {
+        accountId = await TreasuryService.resolveAccountId(agencyId, { accountId: input.accountId }, tx);
+      } else {
+        accountId =
+          existing.accountId ??
+          (await TreasuryService.resolveAccountId(
+            agencyId,
+            { method: input.method ?? existing.method },
+            tx,
+          ));
+      }
+
+      const updated = await PaymentsRepository.update(id, { ...input, accountId }, tx);
       await AuditService.record(tx, {
         userId,
         action: 'UPDATE',

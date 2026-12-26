@@ -4,10 +4,13 @@ import { financesApi, type ExpenseListParams } from '../api/finances.api';
 import { expenseKeys, financeSummaryKeys } from '../api/finances.keys';
 import { approvalKeys } from '@/features/approvals/api/approvals.keys';
 import { isPendingApproval } from '@/features/approvals/api/approvals.api';
+import { treasuryKeys } from '@/features/treasury/api/treasury.keys';
 
 function invalidateExpenseEffects(queryClient: ReturnType<typeof useQueryClient>) {
   queryClient.invalidateQueries({ queryKey: expenseKeys.lists() });
   queryClient.invalidateQueries({ queryKey: financeSummaryKeys.all });
+  // An expense leaves a treasury account.
+  queryClient.invalidateQueries({ queryKey: treasuryKeys.all });
 }
 
 export function useExpensesQuery(params: ExpenseListParams, options?: { enabled?: boolean }) {

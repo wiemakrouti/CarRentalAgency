@@ -7,6 +7,7 @@ import {
   PAYMENT_METHODS,
   PAYMENT_TYPES,
   createPaymentSchema,
+  defaultAccountTypeForMethod,
   type CreatePaymentInput,
   type PaymentType,
 } from '@car-rental/shared';
@@ -14,6 +15,7 @@ import {
 import { ApiClientError } from '@/lib/api-client';
 import { useDebouncedValue } from '@/hooks/use-debounced-value';
 import { useRentalsQuery } from '@/features/rentals/hooks/use-rentals';
+import { AccountSelect } from '@/features/treasury/components/account-select';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -66,6 +68,7 @@ export function PaymentFormDialog({
     control,
     handleSubmit,
     reset,
+    watch,
     formState: { errors },
   } = useForm<CreatePaymentInput>({
     resolver: zodResolver(createPaymentSchema),
@@ -212,6 +215,20 @@ export function PaymentFormDialog({
               {errors.method && <p className="text-sm text-destructive">{errors.method.message}</p>}
             </div>
           </div>
+
+          <Controller
+            name="accountId"
+            control={control}
+            render={({ field }) => (
+              <AccountSelect
+                value={field.value}
+                onChange={field.onChange}
+                defaultType={defaultAccountTypeForMethod(watch('method') ?? 'CASH')}
+                label="Encaissé sur"
+                error={errors.accountId?.message}
+              />
+            )}
+          />
 
           </div>
 

@@ -6,7 +6,10 @@ import type { ExpenseListQuery } from '../validators/finance.validator.js';
 
 type Db = PrismaClient | Prisma.TransactionClient;
 
-const EXPENSE_INCLUDE = { car: true } as const;
+const EXPENSE_INCLUDE = {
+  car: true,
+  account: { select: { id: true, name: true, type: true } },
+} as const;
 
 function buildWhere(agencyId: string, query: ExpenseListQuery): Prisma.ExpenseWhereInput {
   const where = notDeleted<Prisma.ExpenseWhereInput>(
@@ -65,7 +68,7 @@ export const ExpensesRepository = {
     });
   },
 
-  create(agencyId: string, data: CreateExpenseInput, db: Db = prisma) {
+  create(agencyId: string, data: CreateExpenseInput & { accountId: string }, db: Db = prisma) {
     return db.expense.create({ data: { ...data, agencyId }, include: EXPENSE_INCLUDE });
   },
 

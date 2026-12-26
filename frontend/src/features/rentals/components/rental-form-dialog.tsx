@@ -1,7 +1,12 @@
 import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import { AlertTriangle, Loader2 } from 'lucide-react';
-import { createRentalSchema, PAYMENT_METHODS, type PaymentMethod } from '@car-rental/shared';
+import {
+  createRentalSchema,
+  defaultAccountTypeForMethod,
+  PAYMENT_METHODS,
+  type PaymentMethod,
+} from '@car-rental/shared';
 
 import { ApiClientError } from '@/lib/api-client';
 import { useAvailableCarsQuery } from '@/features/cars/hooks/use-cars';
@@ -9,6 +14,7 @@ import type { Client } from '@/features/clients/api/clients.api';
 import { ClientCombobox } from '@/features/clients/components/client-combobox';
 import { ClientFormDialog } from '@/features/clients/components/client-form-dialog';
 import { PAYMENT_METHOD_LABELS } from '@/features/finances/lib/finance-labels';
+import { AccountSelect } from '@/features/treasury/components/account-select';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -125,12 +131,14 @@ export function RentalFormDialog({ open, onOpenChange, onCreated, prefill }: Ren
   // caution's own value, so there's nothing else to ask for besides how.
   const [collectDepositNow, setCollectDepositNow] = useState(false);
   const [depositMethod, setDepositMethod] = useState<PaymentMethod>('CASH');
+  const [depositAccountId, setDepositAccountId] = useState<string | undefined>(undefined);
   // "Paiement du loyer" — a distinct, optional acompte on the rental price
   // itself. Kept mutually exclusive with the deposit toggle above (the
   // backend only accepts one initialPayment at creation time) rather than
   // silently dropping one if both were somehow filled in.
   const [rentalPaymentAmount, setRentalPaymentAmount] = useState('');
   const [rentalPaymentMethod, setRentalPaymentMethod] = useState<PaymentMethod>('CASH');
+  const [rentalPaymentAccountId, setRentalPaymentAccountId] = useState<string | undefined>(undefined);
   // Remise des clés — a walk-in client is handed the car right away, so
   // "Location immédiate" collects the same real-world state an activation
   // would (see ActivateRentalDialog) instead of leaving the rental RESERVED
@@ -264,9 +272,14 @@ export function RentalFormDialog({ open, onOpenChange, onCreated, prefill }: Ren
       dailyRate: isCustomRate && customRateValue !== catalogDailyRate ? (customRateValue ?? 0) : undefined,
       initialPayment:
         isImmediate && collectDepositNow && hasDepositAmount
-          ? { amount: Number(depositAmount), type: 'DEPOSIT' as const, method: depositMethod }
+          ? { amount: Number(depositAmount), type: 'DEPOSIT' as const, method: depositMethod, accountId: depositAccountId }
           : isImmediate && rentalPaymentAmount !== ''
-            ? { amount: Number(rentalPaymentAmount), type: 'RENTAL_PAYMENT' as const, method: rentalPaymentMethod }
+            ? {
+                amount: Number(rentalPaymentAmount),
+                type: 'RENTAL_PAYMENT' as const,
+                method: rentalPaymentMethod,
+                accountId: rentalPaymentAccountId,
+              }
             : undefined,
       activation:
         isImmediate
@@ -584,6 +597,13 @@ export function RentalFormDialog({ open, onOpenChange, onCreated, prefill }: Ren
                             ))}
                           </SelectContent>
                         </Select>
+                        <AccountSelect
+                          id="depositAccountId"
+                          value={depositAccountId}
+                          onChange={setDepositAccountId}
+                          defaultType={defaultAccountTypeForMethod(depositMethod)}
+                          label="Encaissée sur"
+                        />
                       </div>
                     )}
                   </div>
@@ -635,6 +655,17 @@ export function RentalFormDialog({ open, onOpenChange, onCreated, prefill }: Ren
                         </SelectContent>
                       </Select>
                     </div>
+                    {rentalPaymentAmount !== '' && (
+                      <div className="col-span-2">
+                        <AccountSelect
+                          id="rentalPaymentAccountId"
+                          value={rentalPaymentAccountId}
+                          onChange={setRentalPaymentAccountId}
+                          defaultType={defaultAccountTypeForMethod(rentalPaymentMethod)}
+                          label="Encaissé sur"
+                        />
+                      </div>
+                    )}
                   </div>
                 </div>
               )}

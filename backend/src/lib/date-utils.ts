@@ -46,6 +46,21 @@ export function agencyDay(now: Date = new Date()): Date {
   return new Date(day);
 }
 
+// The real instant a calendar day (UTC-midnight representation, as from
+// agencyDay or an <input type="date">) begins on the agency's wall clock —
+// e.g. 2026-12-25 starts at 2026-12-24T23:00Z in Tunis (UTC+1). Use it to
+// compare a genuine timestamp (paidAt...) against a date-only boundary
+// without dropping the first hour(s) of that day.
+export function agencyDayStart(day: Date): Date {
+  const hourInAgency = Number(
+    new Intl.DateTimeFormat('en-GB', { timeZone: AGENCY_TIME_ZONE, hour: '2-digit', hourCycle: 'h23' }).format(day),
+  );
+  // At UTC midnight the agency clock reads e.g. 01:00 (ahead) or 23:00
+  // (behind): shift back (or forward) by that offset.
+  const offsetHours = hourInAgency > 12 ? hourInAgency - 24 : hourInAgency;
+  return new Date(day.getTime() - offsetHours * 60 * 60 * 1000);
+}
+
 // `date` is UTC midnight of a calendar day (z.coerce.date() of a
 // YYYY-MM-DD query param) — but a real timestamp field (createdAt, paidAt...)
 // compared with a plain `lte: date` would exclude almost everything recorded

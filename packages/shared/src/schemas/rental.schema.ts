@@ -39,6 +39,8 @@ export const createRentalSchema = z
         amount: z.coerce.number().positive('Le montant doit être positif.'),
         type: z.enum(INITIAL_PAYMENT_TYPES),
         method: z.enum(PAYMENT_METHODS),
+        // Treasury account — defaults server-side to the method's account.
+        accountId: z.string().uuid().optional(),
       })
       .optional(),
     // The remise-des-clés fields shown for a "Location immédiate" (pickup today) — when

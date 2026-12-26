@@ -14,6 +14,7 @@ import { settingsRouter } from './routes/settings.routes.js';
 import { teamRouter } from './routes/team.routes.js';
 import { activityRouter } from './routes/activity.routes.js';
 import { approvalsRouter } from './routes/approvals.routes.js';
+import { treasuryRouter } from './routes/treasury.routes.js';
 import { errorHandler } from './middleware/error-handler.js';
 import { AppError } from './utils/app-error.js';
 
@@ -37,6 +38,7 @@ export function createApp() {
   api.use(teamRouter);
   api.use(activityRouter);
   api.use(approvalsRouter);
+  api.use(treasuryRouter);
   // Remaining feature routers (maintenance, reports) are mounted here as
   // their phases ship.
   app.use('/api/v1', api);

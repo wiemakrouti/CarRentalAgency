@@ -3,6 +3,7 @@ import { prisma } from '../lib/prisma-client.js';
 import { AppError } from '../utils/app-error.js';
 import { ExpensesRepository } from '../repositories/expenses.repository.js';
 import { AuditService } from './audit.service.js';
+import { TreasuryService } from './treasury.service.js';
 import type { ExpenseListQuery } from '../validators/finance.validator.js';
 
 export const ExpensesService = {
@@ -21,7 +22,13 @@ export const ExpensesService = {
 
   async create(agencyId: string, input: CreateExpenseInput, userId: string, ipAddress?: string) {
     return prisma.$transaction(async (tx) => {
-      const expense = await ExpensesRepository.create(agencyId, input, tx);
+      // Paid from the picked account, else the default cash box.
+      const accountId = await TreasuryService.resolveAccountId(
+        agencyId,
+        { accountId: input.accountId, type: 'CASH' },
+        tx,
+      );
+      const expense = await ExpensesRepository.create(agencyId, { ...input, accountId }, tx);
       await AuditService.record(tx, {
         userId,
         action: 'CREATE',
@@ -43,6 +50,10 @@ export const ExpensesService = {
   ) {
     const existing = await ExpensesService.getById(agencyId, id);
     return prisma.$transaction(async (tx) => {
+      // Only a newly picked account has to be active.
+      if (input.accountId && input.accountId !== existing.accountId) {
+        await TreasuryService.resolveAccountId(agencyId, { accountId: input.accountId }, tx);
+      }
       const updated = await ExpensesRepository.update(id, input, tx);
       await AuditService.record(tx, {
         userId,

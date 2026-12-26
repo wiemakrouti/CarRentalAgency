@@ -1,9 +1,11 @@
 import { useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { Cell, Pie, PieChart, ResponsiveContainer } from 'recharts';
 import { REVENUE_PAYMENT_TYPES, EXPENSE_CATEGORIES, type ExpenseCategory, type RevenuePaymentType } from '@car-rental/shared';
 import { Clock, TrendingDown, TrendingUp, Wallet } from 'lucide-react';
 
 import { useFormatMoney } from '@/hooks/use-format-money';
+import { useCan } from '@/hooks/use-can';
 import { KpiCard } from '@/components/common/kpi-card';
 import { LoadingState } from '@/components/common/loading-state';
 import { ErrorState } from '@/components/common/error-state';
@@ -15,6 +17,8 @@ import { cn } from '@/lib/utils';
 
 import { useFinanceSummaryQuery } from '../hooks/use-finance-summary';
 import { EXPENSE_CATEGORY_LABELS, PAYMENT_TYPE_LABELS } from '../lib/finance-labels';
+import { RevenueTreasuryDialog } from '@/features/treasury/components/revenue-treasury-dialog';
+
 import { DepositsCard } from './deposits-card';
 
 function chartColor(index: number): string {
@@ -205,6 +209,22 @@ export function FinanceSummaryTab({ onViewDeposits }: FinanceSummaryTabProps) {
 
   const { data, isLoading, isError, refetch } = useFinanceSummaryQuery(range.from ?? '', range.to ?? '');
 
+  // Director only: the "Revenus" card opens where that money is now (the
+  // treasury). `?revenus=detail` — the activity journal links straight to it.
+  const canManageTreasury = useCan('treasury.manage');
+  const [searchParams, setSearchParams] = useSearchParams();
+  const [treasuryOpen, setTreasuryOpen] = useState(
+    () => canManageTreasury && searchParams.get('revenus') === 'detail',
+  );
+  function onTreasuryOpenChange(open: boolean) {
+    setTreasuryOpen(open);
+    if (!open && searchParams.has('revenus')) {
+      const next = new URLSearchParams(searchParams);
+      next.delete('revenus');
+      setSearchParams(next, { replace: true });
+    }
+  }
+
   // Same-length prior period, purely for the KPI trend badges below — kept
   // separate from `data`'s own loading/error handling since a missing or
   // still-loading comparison shouldn't block the period's own numbers from
@@ -235,6 +255,10 @@ export function FinanceSummaryTab({ onViewDeposits }: FinanceSummaryTabProps) {
               icon={TrendingUp}
               trend={revenueTrend}
               description={revenueTrend ? 'vs. période précédente' : undefined}
+              {...(canManageTreasury && {
+                onClick: () => setTreasuryOpen(true),
+                actionLabel: 'Voir la trésorerie',
+              })}
             />
             <KpiCard
               label="Dépenses"
@@ -287,6 +311,15 @@ export function FinanceSummaryTab({ onViewDeposits }: FinanceSummaryTabProps) {
             onViewDetails={onViewDeposits}
           />
         </>
+      )}
+
+      {canManageTreasury && range.from && range.to && (
+        <RevenueTreasuryDialog
+          open={treasuryOpen}
+          onOpenChange={onTreasuryOpenChange}
+          from={range.from}
+          to={range.to}
+        />
       )}
     </div>
   );

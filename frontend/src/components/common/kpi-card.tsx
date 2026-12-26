@@ -1,5 +1,6 @@
+import type { KeyboardEvent } from 'react';
 import type { LucideIcon } from 'lucide-react';
-import { Minus, TrendingDown, TrendingUp } from 'lucide-react';
+import { ChevronRight, Minus, TrendingDown, TrendingUp } from 'lucide-react';
 
 import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import { cn } from '@/lib/utils';
@@ -21,6 +22,10 @@ type KpiCardProps = {
   // treatment approved for the Dashboard's top KPI row. Opt-in only, so
   // every other KpiCard (Finances included) keeps today's look.
   variant?: 'default' | 'satin';
+  // Makes the whole card a button; `actionLabel` is the small hint shown
+  // under the figure (and ends its accessible name).
+  onClick?: () => void;
+  actionLabel?: string;
 };
 
 const trendConfig = {
@@ -29,14 +34,38 @@ const trendConfig = {
   neutral: { icon: Minus, className: 'bg-muted text-muted-foreground' },
 } as const;
 
-export function KpiCard({ label, value, icon: Icon, trend, description, className, variant = 'default' }: KpiCardProps) {
+export function KpiCard({
+  label,
+  value,
+  icon: Icon,
+  trend,
+  description,
+  className,
+  variant = 'default',
+  onClick,
+  actionLabel,
+}: KpiCardProps) {
   const TrendIcon = trend ? trendConfig[trend.direction].icon : null;
   const isSatin = variant === 'satin';
 
   return (
     <Card
+      {...(onClick && {
+        role: 'button',
+        tabIndex: 0,
+        'aria-label': `${label} : ${value}. ${actionLabel ?? 'Voir le détail'}`,
+        onClick,
+        onKeyDown: (event: KeyboardEvent<HTMLDivElement>) => {
+          if (event.key === 'Enter' || event.key === ' ') {
+            event.preventDefault();
+            onClick();
+          }
+        },
+      })}
       className={cn(
         'relative overflow-hidden shadow-xs transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md',
+        onClick &&
+          'cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background',
         isSatin &&
           // The numbered primary-N scale has no dark-mode values in
           // index.css (only bare --primary does) — every other primary-100/
@@ -87,6 +116,12 @@ export function KpiCard({ label, value, icon: Icon, trend, description, classNam
             <span className={cn('text-xs max-sm:hidden', isSatin ? 'text-foreground/60' : 'text-muted-foreground')}>{description}</span>
           )}
         </div>
+        {onClick && (
+          <span className="mt-2 inline-flex items-center gap-0.5 text-xs font-semibold text-primary max-sm:mt-1.5">
+            {actionLabel ?? 'Voir le détail'}
+            <ChevronRight className="h-3.5 w-3.5" />
+          </span>
+        )}
       </CardContent>
     </Card>
   );

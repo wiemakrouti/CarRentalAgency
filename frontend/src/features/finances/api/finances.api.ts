@@ -14,6 +14,7 @@ import type { Client } from '@/features/clients/api/clients.api';
 import { apiClient } from '@/lib/api-client';
 import { buildQueryString } from '@/lib/query-string';
 import type { PendingApproval } from '@/features/approvals/api/approvals.api';
+import type { TreasuryAccountOption } from '@/features/treasury/api/treasury.api';
 
 export type PaymentAttachment = {
   id: string;
@@ -39,6 +40,9 @@ export type Payment = {
   deletedAt: string | null;
   createdAt: string;
   attachments: PaymentAttachment[];
+  // Where the money landed — null while PENDING (never collected yet).
+  accountId: string | null;
+  account: TreasuryAccountOption | null;
   rental?: { id: string; rentalNumber: string; car: Car; client: Client };
 };
 
@@ -51,6 +55,8 @@ export type Expense = {
   description: string;
   date: string;
   receiptUrl: string | null;
+  accountId: string;
+  account: TreasuryAccountOption;
   deletedAt: string | null;
   createdAt: string;
 };

@@ -3,9 +3,16 @@ import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { toast } from 'sonner';
 import { Loader2 } from 'lucide-react';
-import { PAYMENT_METHODS, PAYMENT_STATUSES, updatePaymentSchema, type UpdatePaymentInput } from '@car-rental/shared';
+import {
+  PAYMENT_METHODS,
+  PAYMENT_STATUSES,
+  defaultAccountTypeForMethod,
+  updatePaymentSchema,
+  type UpdatePaymentInput,
+} from '@car-rental/shared';
 
 import { ApiClientError } from '@/lib/api-client';
+import { AccountSelect } from '@/features/treasury/components/account-select';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -46,6 +53,7 @@ function buildDefaultValues(payment: Payment): UpdatePaymentInput {
     method: payment.method,
     status: payment.status,
     paidAt: toDateInputValue(payment.paidAt) as unknown as Date | null,
+    accountId: payment.accountId ?? undefined,
   };
 }
 
@@ -61,6 +69,7 @@ export function PaymentSettleDialog({ open, onOpenChange, payment }: PaymentSett
     control,
     handleSubmit,
     reset,
+    watch,
     formState: { errors },
   } = useForm<UpdatePaymentInput>({
     resolver: zodResolver(updatePaymentSchema),
@@ -162,6 +171,24 @@ export function PaymentSettleDialog({ open, onOpenChange, payment }: PaymentSett
               />
             </div>
           </div>
+
+          {/* A PENDING payment was never collected, so it sits on no account
+              yet — the field appears once it's marked as received. */}
+          {watch('status') !== 'PENDING' && (
+            <Controller
+              name="accountId"
+              control={control}
+              render={({ field }) => (
+                <AccountSelect
+                  value={field.value}
+                  onChange={field.onChange}
+                  defaultType={defaultAccountTypeForMethod(watch('method') ?? payment.method)}
+                  label="Encaissé sur"
+                  error={errors.accountId?.message}
+                />
+              )}
+            />
+          )}
 
           </div>
 

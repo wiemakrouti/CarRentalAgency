@@ -38,6 +38,8 @@ export function FinancesPage() {
   // Cautions en cours can switch straight to the Cautions tab — a plain
   // callback, not a route, since all four tabs are siblings of one Tabs
   // component here.
+  // The treasury (where the money is) has no tab of its own: the director
+  // opens it from the "Vue d'ensemble" tab's Revenus card.
   const [tab, setTab] = useState('summary');
 
   return (

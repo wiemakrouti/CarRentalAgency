@@ -5,6 +5,7 @@ import { clientKeys } from '@/features/clients/api/clients.keys';
 import { rentalKeys } from '@/features/rentals/api/rentals.keys';
 import { financesApi, type PaymentListParams } from '../api/finances.api';
 import { depositsKeys, financeSummaryKeys, paymentKeys } from '../api/finances.keys';
+import { treasuryKeys } from '@/features/treasury/api/treasury.keys';
 
 // A payment always belongs to a rental (and a DEPOSIT_REFUND flips
 // Rental.depositReturned) — invalidate broadly enough that the Rentals
@@ -28,6 +29,8 @@ function invalidatePaymentEffects(queryClient: ReturnType<typeof useQueryClient>
   // A DEPOSIT (adds a row) or a DEPOSIT_REFUND (sets its refundedAt) both
   // change the "Cautions" ledger.
   queryClient.invalidateQueries({ queryKey: depositsKeys.all });
+  // Every collected payment moves a treasury balance.
+  queryClient.invalidateQueries({ queryKey: treasuryKeys.all });
 }
 
 export function usePaymentsQuery(params: PaymentListParams) {

@@ -11,6 +11,9 @@ export const createPaymentSchema = z.object({
   type: z.enum(PAYMENT_TYPES),
   paidAt: z.coerce.date().optional(),
   notes: z.string().trim().min(1).nullable().optional(),
+  // The treasury account the money landed in. Optional: the server falls
+  // back to the default account for the method (defaultAccountTypeForMethod).
+  accountId: z.string().uuid().optional(),
 });
 
 export type CreatePaymentInput = z.infer<typeof createPaymentSchema>;
@@ -25,6 +28,7 @@ export const updatePaymentSchema = z.object({
   status: z.enum(PAYMENT_STATUSES).optional(),
   paidAt: z.coerce.date().nullable().optional(),
   notes: z.string().trim().min(1).nullable().optional(),
+  accountId: z.string().uuid().optional(),
 });
 
 export type UpdatePaymentInput = z.infer<typeof updatePaymentSchema>;
@@ -36,6 +40,9 @@ const baseExpenseSchema = z.object({
   description: z.string().trim().default(''),
   date: z.coerce.date(),
   receiptUrl: z.string().trim().url("L'URL du justificatif est invalide").nullable().optional(),
+  // The treasury account it was paid from — the default cash account when
+  // omitted.
+  accountId: z.string().uuid().optional(),
 });
 
 // "Autre" is a catch-all category — unlike Carburant/Assurance/etc., its own

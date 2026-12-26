@@ -1431,6 +1431,7 @@ async function createPaymentIfMissing(
       amount,
       status: 'COMPLETED',
       method: 'CASH',
+      accountId: await treasuryAccountId(agencyId, 'CASH'),
       paidAt: recordedAt,
       createdAt: recordedAt,
       notes,
@@ -1608,6 +1609,42 @@ async function seedBackdatedRevenue(agencyId: string) {
 // Idempotent per (carId, category, description): a rerun skips any triple
 // that already exists, so it never doubles up.
 
+// --- Treasury accounts -------------------------------------------------------
+//
+// Same two defaults as AuthService.register ("Caisse" + "Banque"); every
+// demo payment/expense below is attached to one, as the app itself does.
+
+async function seedTreasuryAccounts(agencyId: string) {
+  const existing = await prisma.treasuryAccount.count({ where: { agencyId } });
+  if (existing > 0) {
+    console.log('Treasury accounts already present, skipping.');
+    return;
+  }
+  await prisma.treasuryAccount.createMany({
+    data: [
+      // Opened well before the demo history so every seeded payment and
+      // expense counts in the balances.
+      { agencyId, name: 'Caisse', type: 'CASH', openingDate: daysFromNow(-400) },
+      { agencyId, name: 'Banque', type: 'BANK', openingDate: daysFromNow(-400) },
+    ],
+  });
+  console.log('Default treasury accounts created (Caisse, Banque).');
+}
+
+const treasuryAccountIds = new Map<string, string>();
+
+async function treasuryAccountId(agencyId: string, type: 'CASH' | 'BANK'): Promise<string> {
+  const key = `${agencyId}:${type}`;
+  const cached = treasuryAccountIds.get(key);
+  if (cached) return cached;
+  const account = await prisma.treasuryAccount.findFirstOrThrow({
+    where: { agencyId, type, deactivatedAt: null },
+    orderBy: { createdAt: 'asc' },
+  });
+  treasuryAccountIds.set(key, account.id);
+  return account.id;
+}
+
 async function createExpenseIfMissing(
   agencyId: string,
   carId: string,
@@ -1618,7 +1655,8 @@ async function createExpenseIfMissing(
 ): Promise<boolean> {
   const existing = await prisma.expense.findFirst({ where: { carId, category, description } });
   if (existing) return false;
-  await prisma.expense.create({ data: { agencyId, carId, category, amount, description, date } });
+  const accountId = await treasuryAccountId(agencyId, 'CASH');
+  await prisma.expense.create({ data: { agencyId, carId, category, amount, description, date, accountId } });
   return true;
 }
 
@@ -1792,6 +1830,7 @@ async function main() {
     console.log('Agency settings already present, skipping.');
   }
 
+  await seedTreasuryAccounts(agencyId);
   await seedDemoCars(agencyId);
   await seedDemoRentals(agencyId, admin.id);
   await seedCalendarTestCars(agencyId);
